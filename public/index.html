@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>صيدلية عطا — نظام إدارة الصيدلية</title>
+  <meta name="description" content="نظام إدارة صيدلية عطا: مخزون وباركود وتشغيلات وصلاحية، موردون ومشتريات، نقطة بيع وفواتير، مرتجعات، تنبيهات وتقارير.">
+  <meta name="theme-color" content="#0e7c66">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <section id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <span class="logo-mark" id="login-logo"></span>
+        <div>
+          <h1>صيدلية عطا</h1>
+          <p>نظام إدارة الصيدلية</p>
+        </div>
+      </div>
+      <form id="login-form" class="login-form" autocomplete="on">
+        <label class="field">
+          <span>اسم المستخدم</span>
+          <input type="text" id="login-username" name="username" autocomplete="username" required>
+        </label>
+        <label class="field">
+          <span>كلمة المرور</span>
+          <span class="password-wrap">
+            <input type="password" id="login-password" name="password" autocomplete="current-password" required>
+            <button type="button" class="ghost-btn" id="toggle-password" aria-label="إظهار كلمة المرور">إظهار</button>
+          </span>
+        </label>
+        <p class="form-error" id="login-error" hidden></p>
+        <button type="submit" class="primary-btn wide" id="login-submit">دخول</button>
+      </form>
+      <div class="demo-box">
+        <strong>حسابات تجريبية</strong>
+        <span>مدير: admin / admin123</span>
+        <span>صيدلي: mona / mona1234</span>
+        <span>كاشير: karim / karim123</span>
+        <span>أمين مخزن: hassan / hassan123</span>
+      </div>
+    </div>
+    <p class="login-foot">صيدلية عطا — الإسكندرية</p>
+  </section>
+
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="القائمة"></button>
+      <div class="topbar-title">
+        <span class="logo-mark small" id="top-logo"></span>
+        <div>
+          <strong>صيدلية عطا</strong>
+          <span id="page-title">لوحة التحكم</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="alerts-btn" aria-label="التنبيهات">
+          <span class="bell-badge" id="alerts-badge" hidden>0</span>
+        </button>
+        <button class="icon-btn" id="theme-btn" aria-label="الوضع الليلي"></button>
+        <button class="user-chip" id="user-btn">
+          <span class="avatar" id="user-avatar">أ</span>
+          <span class="user-meta">
+            <strong id="user-name">—</strong>
+            <small id="user-role">—</small>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <aside class="sidebar" id="sidebar">
+      <nav id="side-nav"></nav>
+      <div class="sidebar-foot">
+        <span id="side-version">الإصدار 1.0.0</span>
+      </div>
+    </aside>
+
+    <main class="content" id="view"></main>
+
+    <nav class="bottom-nav" id="bottom-nav"></nav>
+  </div>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <div id="toast-area" class="toast-area"></div>
+  <div id="modal-root"></div>
+
+  <script src="/js/icons.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/charts.js"></script>
+  <script src="/js/barcode.js"></script>
+  <script src="/js/receipt.js"></script>
+  <script src="/js/picker.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/views/dashboard.js"></script>
+  <script src="/js/views/pos.js"></script>
+  <script src="/js/views/sales.js"></script>
+  <script src="/js/views/returns.js"></script>
+  <script src="/js/views/products.js"></script>
+  <script src="/js/views/batches.js"></script>
+  <script src="/js/views/inventory.js"></script>
+  <script src="/js/views/suppliers.js"></script>
+  <script src="/js/views/purchases.js"></script>
+  <script src="/js/views/customers.js"></script>
+  <script src="/js/views/alerts.js"></script>
+  <script src="/js/views/reports.js"></script>
+  <script src="/js/views/admin.js"></script>
+  <script src="/js/views/help.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "pharmacy-atta",
+  "version": "1.0.0",
+  "description": "نظام إدارة صيدلية عطا - مخزون، باركود، تشغيلات وصلاحية، موردون ومشتريات، نقطة بيع وفواتير، مرتجعات، تنبيهات، تقارير، مستخدمون وصلاحيات",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": "20.x"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.5.0",
+    "express": "^4.21.1"
+  }
+}

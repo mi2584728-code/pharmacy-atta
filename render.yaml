@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: pharmacy-atta
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: TZ
+        value: Africa/Cairo
+      - key: NODE_ENV
+        value: production

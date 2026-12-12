@@ -1,0 +1,19 @@
+{
+  "name": "صيدلية عطا — نظام إدارة الصيدلية",
+  "short_name": "صيدلية عطا",
+  "description": "نظام إدارة صيدلية: مخزون، تشغيلات، نقطة بيع، فواتير، مرتجعات وتقارير",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8f8",
+  "theme_color": "#0e7c66",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
