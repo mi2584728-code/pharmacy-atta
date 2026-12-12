@@ -43,6 +43,11 @@ const App = {
     return App.state.settings.currency || 'ج.م';
   },
 
+  applyDirection: function () {
+    const direction = (App.state.settings && App.state.settings.ui_direction) === 'ltr' ? 'ltr' : 'rtl';
+    document.documentElement.setAttribute('dir', direction);
+  },
+
   applyTheme: function (theme) {
     App.state.theme = theme;
     document.documentElement.setAttribute('data-theme', theme);
@@ -164,6 +169,7 @@ const App = {
     try {
       const data = await Api.get('/api/public-settings');
       App.state.settings = data.settings || {};
+      App.applyDirection();
     } catch (error) {
       App.state.settings = {};
     }

@@ -159,7 +159,7 @@ async function run() {
     check('تشغيلات قاربت على الانتهاء', result.status === 200, result.data && result.data.total);
 
     result = await call('GET', '/api/alerts');
-    check('مركز التنبيهات', result.status === 200 && result.data.groups.length === 6, result.data && result.data.total);
+    check('مركز التنبيهات', result.status === 200 && result.data.groups.length === 7, result.data && result.data.total);
 
     result = await call('GET', '/api/reports/sales');
     check('تقرير المبيعات', result.status === 200 && result.data.rows.length > 0);

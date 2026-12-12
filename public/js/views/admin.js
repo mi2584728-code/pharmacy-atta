@@ -260,6 +260,8 @@ App.register('settings', {
       field('default_min_stock', 'الحد الأدنى الافتراضي', 'number') +
       field('loyalty_points_per_egp', 'نقاط لكل جنيه', 'number') +
       '<label class="field"><span>نظام الولاء</span><select data-setting="loyalty_enabled"><option value="1"' + (settings.loyalty_enabled === '1' ? ' selected' : '') + '>مفعّل</option><option value="0"' + (settings.loyalty_enabled === '0' ? ' selected' : '') + '>متوقف</option></select></label>' +
+      '<label class="field"><span>اتجاه الواجهة</span><select data-setting="ui_direction"><option value="rtl"' + (settings.ui_direction !== 'ltr' ? ' selected' : '') + '>من اليمين لليسار</option><option value="ltr"' + (settings.ui_direction === 'ltr' ? ' selected' : '') + '>من اليسار لليمين</option></select></label>' +
+      '<label class="field"><span>اللغة</span><select data-setting="language"><option value="ar"' + (settings.language !== 'en' ? ' selected' : '') + '>العربية</option><option value="en"' + (settings.language === 'en' ? ' selected' : '') + '>English</option></select></label>' +
       '<label class="field full"><span>تذييل الإيصال</span><input data-setting="receipt_footer" value="' + Ui.esc(settings.receipt_footer || '') + '"></label>' +
       '</div></div>' +
       '</div>' +
@@ -273,16 +275,22 @@ App.register('settings', {
       '<div class="row"><span>حركات المخزون</span><strong>' + Ui.number(info.counts.stock_movements) + '</strong></div>' +
       '</div></div>' +
       '<div class="card"><div class="card-head"><h3>النسخ الاحتياطي والبيانات</h3></div>' +
-      '<div class="mini-list">' +
-      '<div class="mini-row"><span class="grow">تصدير الأصناف</span><a class="ghost-btn small-btn" href="/api/backup/products">CSV</a></div>' +
-      '<div class="mini-row"><span class="grow">تصدير الفواتير</span><a class="ghost-btn small-btn" href="/api/backup/sales">CSV</a></div>' +
-      '<div class="mini-row"><span class="grow">تصدير العملاء</span><a class="ghost-btn small-btn" href="/api/backup/customers">CSV</a></div>' +
-      '<div class="mini-row"><span class="grow">تصدير المشتريات</span><a class="ghost-btn small-btn" href="/api/backup/purchases">CSV</a></div>' +
-      '<div class="mini-row"><span class="grow">تصدير حركات المخزون</span><a class="ghost-btn small-btn" href="/api/backup/movements">CSV</a></div>' +
-      '</div>' +
+      '<div class="mini-list" id="backup-list"><div class="muted small">جارٍ تحميل قائمة الجداول...</div></div>' +
       '<button class="danger-btn wide" id="reset-demo" style="margin-top:12px">إعادة تعيين البيانات التجريبية</button>' +
       '<p class="small muted" style="margin-top:6px">يمسح كل البيانات الحالية ويعيد بناء بيانات العرض من جديد.</p>' +
       '</div></div>';
+
+    Api.get('/api/backup')
+      .then(function (data) {
+        let rows = '';
+        for (const table of data.tables) {
+          rows = rows + '<div class="mini-row"><span class="grow">' + Ui.esc(table) + '</span><a class="ghost-btn small-btn" href="/api/backup/' + table + '">CSV</a></div>';
+        }
+        container.querySelector('#backup-list').innerHTML = rows;
+      })
+      .catch(function () {
+        container.querySelector('#backup-list').innerHTML = '<div class="muted small">تعذر تحميل القائمة</div>';
+      });
 
     container.querySelector('#save-settings').addEventListener('click', async function () {
       const payload = {};
@@ -292,6 +300,7 @@ App.register('settings', {
       try {
         await Api.put('/api/settings', payload);
         await App.loadSettings();
+        document.documentElement.setAttribute('dir', App.state.settings.ui_direction === 'ltr' ? 'ltr' : 'rtl');
         Ui.toast('تم حفظ الإعدادات', 'success');
       } catch (error) {
         Ui.error(error);

@@ -142,7 +142,15 @@ module.exports = function salesRoutes(db) {
 
     gross = round2(gross);
     lineDiscounts = round2(lineDiscounts);
-    const invoiceDiscount = round2(Number(body.discount || 0));
+    let pointsDiscount = 0;
+    let pointsUsed = 0;
+    if (customerId && Number(body.points_used || 0) > 0) {
+      const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId);
+      const pointValue = Number(getSetting(db, 'loyalty_point_value', '0.05'));
+      pointsUsed = Math.min(Number(body.points_used), Number(customer.points));
+      pointsDiscount = round2(pointsUsed * pointValue);
+    }
+    const invoiceDiscount = round2(Number(body.discount || 0) + pointsDiscount);
     if (invoiceDiscount < 0) fail('الخصم لا يكون سالبًا');
     const totalDiscount = round2(lineDiscounts + invoiceDiscount);
     if (totalDiscount > gross) fail('الخصم أكبر من قيمة الفاتورة');
@@ -214,7 +222,7 @@ module.exports = function salesRoutes(db) {
       }
       if (loyaltyEnabled) {
         const pointsPer = Number(getSetting(db, 'loyalty_points_per_egp', '1'));
-        db.prepare('UPDATE customers SET points = points + ? WHERE id = ?').run(Math.floor(total * pointsPer), customerId);
+        db.prepare('UPDATE customers SET points = points + ? WHERE id = ?').run(Math.floor(total * pointsPer) - pointsUsed, customerId);
       }
     }
 

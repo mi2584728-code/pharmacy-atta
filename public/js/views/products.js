@@ -134,15 +134,16 @@ App.register('products', {
         title: editing ? 'تعديل صنف' : 'صنف جديد',
         content:
           '<div class="form-grid">' +
-          '<label class="field full"><span>اسم الصنف *</span><input id="f-name" value="' + Ui.esc(value('name', '')) + '"></label>' +
+          '<label class="field full"><span>اسم الصنف *</span><input id="f-name" value="' + Ui.esc(value('name', '')) + '"><small class="form-error" id="f-name-error" hidden></small></label>' +
           '<label class="field"><span>الاسم العلمي</span><input id="f-scientific" value="' + Ui.esc(value('scientific_name', '')) + '"></label>' +
           '<label class="field"><span>التصنيف</span><select id="f-category">' + options + '</select></label>' +
           '<label class="field"><span>الباركود</span><input id="f-barcode" value="' + Ui.esc(value('barcode', '')) + '" placeholder="اتركه فارغًا للتوليد"></label>' +
           '<label class="field"><span>الوحدة</span><input id="f-unit" value="' + Ui.esc(value('unit', 'علبة')) + '"></label>' +
           '<label class="field"><span>سعر التكلفة</span><input type="number" step="0.25" id="f-cost" value="' + value('cost', 0) + '"></label>' +
-          '<label class="field"><span>سعر البيع</span><input type="number" step="0.25" id="f-price" value="' + value('price', 0) + '"></label>' +
+          '<label class="field"><span>سعر البيع</span><input type="number" step="0.25" id="f-price" value="' + value('price', 0) + '"><small class="form-error" id="f-price-error" hidden></small></label>' +
           '<label class="field"><span>الحد الأدنى للرصيد</span><input type="number" id="f-min" value="' + value('min_stock', 5) + '"></label>' +
           '<label class="field"><span>موقع الرف</span><input id="f-shelf" value="' + Ui.esc(value('shelf', '')) + '"></label>' +
+          '<label class="field"><span>رابط صورة الصنف</span><input id="f-image" value="' + Ui.esc(value('image_url', '')) + '" placeholder="https://..."></label>' +
           '<label class="field"><span>وصفة طبية</span><select id="f-rx"><option value="0">لا</option><option value="1"' + (Number(value('requires_prescription', 0)) === 1 ? ' selected' : '') + '>نعم</option></select></label>' +
           (editing
             ? ''
@@ -162,8 +163,24 @@ App.register('products', {
               price: Number(element.querySelector('#f-price').value || 0),
               min_stock: Number(element.querySelector('#f-min').value || 0),
               shelf: element.querySelector('#f-shelf').value.trim(),
-              requires_prescription: Number(element.querySelector('#f-rx').value)
+              requires_prescription: Number(element.querySelector('#f-rx').value),
+              image_url: element.querySelector('#f-image').value.trim()
             };
+            const nameInput = element.querySelector('#f-name');
+            const nameError = element.querySelector('#f-name-error');
+            if (payload.name === '') {
+              nameError.textContent = 'اسم الصنف مطلوب';
+              nameError.hidden = false;
+              nameInput.focus();
+              return;
+            }
+            nameError.hidden = true;
+            if (payload.price <= 0) {
+              const priceError = element.querySelector('#f-price-error');
+              priceError.textContent = 'سعر البيع لازم يكون أكبر من صفر';
+              priceError.hidden = false;
+              return;
+            }
             if (!editing) {
               payload.initial_quantity = Number(element.querySelector('#f-qty').value || 0);
               payload.expiry_date = element.querySelector('#f-expiry').value;
@@ -235,7 +252,9 @@ App.register('products', {
             '<div class="row"><span>الرف</span><strong>' + Ui.esc(product.shelf || '—') + '</strong></div>' +
             '<div class="row"><span>مبيعات الصنف</span><strong>' + Ui.number(data.sold) + ' وحدة</strong></div>' +
             '</div></div>' +
-            '<div class="barcode-box">' + Barcode.svg(product.barcode, { moduleWidth: 2, height: 60, width: 220 }) + '</div>' +
+            '<div style="display:grid;gap:10px;justify-items:center"><div class="barcode-box">' + Barcode.svg(product.barcode, { moduleWidth: 2, height: 60, width: 220 }) + '</div>' +
+            (product.image_url ? '<img src="' + Ui.esc(product.image_url) + '" alt="' + Ui.esc(product.name) + '" style="width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--line)">' : '') +
+            '</div>' +
             '</div>' +
             '<div class="section-title" style="margin-top:14px">التشغيلات</div>' +
             '<div class="table-wrap"><table class="responsive"><thead><tr><th>التشغيلة</th><th>الانتهاء</th><th>الكمية</th><th>التكلفة</th></tr></thead><tbody>' +

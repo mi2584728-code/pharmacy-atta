@@ -8,6 +8,7 @@ App.register('pos', {
       discount: 0,
       method: 'cash',
       paidInput: '',
+      pointsUsed: 0,
       products: [],
       shift: null,
       searching: false
@@ -35,13 +36,27 @@ App.register('pos', {
     const shiftData = await Api.get('/api/shifts/current');
     state.shift = shiftData.shift;
 
+    function selectedCustomer() {
+      return state.customers.find(function (row) {
+        return row.id === state.customerId;
+      }) || null;
+    }
+
+    function pointsValue() {
+      const pointValue = Number(App.state.settings.loyalty_point_value || 0.05);
+      const customer = selectedCustomer();
+      if (!customer) return 0;
+      const used = Math.min(Number(state.pointsUsed || 0), Number(customer.points));
+      return Math.round(used * pointValue * 100) / 100;
+    }
+
     function cartTotal() {
       let subtotal = 0;
       for (const line of state.cart) {
         subtotal = subtotal + line.price * line.quantity;
       }
       const taxRate = Number(App.state.settings.tax_rate || 0);
-      const discount = Math.min(Number(state.discount || 0), subtotal);
+      const discount = Math.min(Number(state.discount || 0) + pointsValue(), subtotal);
       const tax = ((subtotal - discount) * taxRate) / 100;
       const total = subtotal - discount + tax;
       return { subtotal: subtotal, discount: discount, tax: tax, total: total };
@@ -141,9 +156,15 @@ App.register('pos', {
         '<div class="card-head" style="margin-bottom:4px"><h3>الفاتورة الحالية</h3><span class="spacer"></span>' +
         (state.shift ? '<span class="badge ok">وردية مفتوحة</span>' : '<span class="badge warn">بدون وردية</span>') +
         '</div>' +
+        '<label class="field"><span>هاتف العميل (اختيار سريع)</span><input type="tel" id="cart-phone" placeholder="اكتب أول أرقام الهاتف" value="' +
+        (state.customerId ? (state.customers.find(function (row) { return row.id === state.customerId; }) || {}).phone || '' : '') +
+        '"></label>' +
         '<label class="field"><span>العميل</span><select id="cart-customer">' +
         customerOptions +
         '</select></label>' +
+        (selectedCustomer() && Number(selectedCustomer().points) > 0
+          ? '<label class="field"><span>استخدام نقاط الولاء (المتاح ' + Ui.number(selectedCustomer().points) + ' نقطة)</span><input type="number" id="cart-points" min="0" max="' + selectedCustomer().points + '" value="' + state.pointsUsed + '"></label>'
+          : '') +
         '<div class="cart-lines">' +
         lines +
         '</div>' +
@@ -180,6 +201,30 @@ App.register('pos', {
         state.customerId = Number(event.target.value);
         localStorage.setItem('atta-last-customer', String(state.customerId));
       });
+      const phoneInput = cartBody.querySelector('#cart-phone');
+      if (phoneInput) {
+        phoneInput.addEventListener('change', function () {
+          const term = phoneInput.value.trim();
+          if (term === '') return;
+          const match = state.customers.find(function (row) {
+            return row.phone && String(row.phone).indexOf(term) >= 0;
+          });
+          if (match) {
+            state.customerId = match.id;
+            localStorage.setItem('atta-last-customer', String(match.id));
+            renderCart();
+          } else {
+            Ui.toast('لا يوجد عميل بهذا الهاتف', 'error');
+          }
+        });
+      }
+      const pointsInput = cartBody.querySelector('#cart-points');
+      if (pointsInput) {
+        pointsInput.addEventListener('input', function (event) {
+          state.pointsUsed = Number(event.target.value || 0);
+          renderCart();
+        });
+      }
       cartBody.querySelector('#cart-discount').addEventListener('input', function (event) {
         state.discount = Number(event.target.value || 0);
         const position = event.target.selectionStart;
@@ -266,7 +311,8 @@ App.register('pos', {
         }),
         discount: Number(state.discount || 0),
         payment_method: state.method,
-        paid: state.paidInput === '' ? totals.total : Number(state.paidInput)
+        paid: state.paidInput === '' ? totals.total : Number(state.paidInput),
+        points_used: state.pointsUsed
       };
       const button = cartBody.querySelector('#pay-btn');
       button.disabled = true;
@@ -276,6 +322,7 @@ App.register('pos', {
         state.cart = [];
         state.discount = 0;
         state.paidInput = '';
+        state.pointsUsed = 0;
         renderCart();
         search(searchInput.value.trim());
         App.refreshAlerts();
@@ -519,9 +566,46 @@ App.register('pos', {
         searchInput.value = '';
         search('');
       } catch (error) {
-        Ui.toast('لا يوجد صنف بهذا الباركود', 'error');
+        quickAdd(term);
       }
     });
+
+    function quickAdd(barcode) {
+      Ui.modal({
+        title: 'باركود غير معروف: ' + barcode,
+        content:
+          '<p class="small muted">أضف الصنف الآن وسيُضاف للسلة بعد الحفظ.</p>' +
+          '<div class="form-grid">' +
+          '<label class="field full"><span>اسم الصنف *</span><input id="q-name"></label>' +
+          '<label class="field"><span>سعر البيع</span><input type="number" step="0.25" id="q-price" value="0"></label>' +
+          '<label class="field"><span>سعر التكلفة</span><input type="number" step="0.25" id="q-cost" value="0"></label>' +
+          '<label class="field"><span>رصيد افتتاحي</span><input type="number" id="q-qty" value="0"></label>' +
+          '<label class="field"><span>تاريخ الانتهاء</span><input type="date" id="q-expiry" value="2030-12-31"></label>' +
+          '</div>',
+        footer: '<button class="ghost-btn" data-modal-close>إلغاء</button><button class="primary-btn" id="q-save">حفظ وإضافة</button>',
+        onMount: function (element, close) {
+          element.querySelector('#q-save').addEventListener('click', async function () {
+            try {
+              const result = await Api.post('/api/products', {
+                name: element.querySelector('#q-name').value.trim(),
+                barcode: barcode,
+                price: Number(element.querySelector('#q-price').value || 0),
+                cost: Number(element.querySelector('#q-cost').value || 0),
+                initial_quantity: Number(element.querySelector('#q-qty').value || 0),
+                expiry_date: element.querySelector('#q-expiry').value
+              });
+              close();
+              searchInput.value = '';
+              await search('');
+              addProduct(result.product);
+              Ui.toast('تمت إضافة الصنف وإضافته للسلة', 'success');
+            } catch (error) {
+              Ui.error(error);
+            }
+          });
+        }
+      });
+    }
 
     container.querySelector('#pos-reload').addEventListener('click', function () {
       search(searchInput.value.trim());

@@ -30,6 +30,18 @@ const BACKUP_TABLES = {
   sales: 'SELECT id, invoice_no, customer_id, user_name, subtotal, discount, tax, total, paid, payment_method, status, created_at FROM sales',
   purchases: 'SELECT id, supplier_id, invoice_no, status, total, paid, created_at FROM purchases',
   batches: 'SELECT id, product_id, batch_no, expiry_date, quantity, cost FROM product_batches',
+  categories: 'SELECT id, name, description FROM categories',
+  users: 'SELECT id, name, username, role_id, phone, active, last_login_at FROM users',
+  sale_items: 'SELECT id, sale_id, product_name, quantity, unit_price, unit_cost, discount, line_total FROM sale_items',
+  purchase_items: 'SELECT id, purchase_id, product_name, quantity, cost, expiry_date, batch_no FROM purchase_items',
+  returns: 'SELECT id, return_no, sale_id, customer_id, total, refund_method, reason, created_at FROM returns',
+  shifts: 'SELECT id, user_name, opened_at, closed_at, opening_cash, cash_sales, expected_cash, closing_cash, difference FROM shifts',
+  expenses: 'SELECT id, title, category, amount, created_at FROM expenses',
+  supplier_payments: 'SELECT id, supplier_id, amount, method, created_at FROM supplier_payments',
+  customer_payments: 'SELECT id, customer_id, amount, method, created_at FROM customer_payments',
+  audit_log: 'SELECT id, user_name, action, entity, details, created_at FROM audit_log',
+  held_carts: 'SELECT id, label, total, created_at FROM held_carts',
+  settings: 'SELECT key, value FROM settings',
   movements: 'SELECT id, product_id, batch_id, type, quantity, balance_after, reason, user_name, created_at FROM stock_movements'
 };
 
@@ -84,6 +96,13 @@ function buildAlerts(db) {
     .all();
   groups.push({ type: 'customer_due', level: 'info', title: 'أرصدة آجلة على العملاء', link: '#/customers', count: customerDue.length, items: customerDue });
 
+  const overdue = db
+    .prepare(
+      "SELECT c.id, c.name, c.phone, c.balance, MIN(s.created_at) AS oldest FROM customers c JOIN sales s ON s.customer_id = c.id WHERE c.balance > 0 AND s.status = 'completed' AND s.payment_method = 'credit' GROUP BY c.id HAVING oldest <= ? ORDER BY c.balance DESC LIMIT 50"
+    )
+    .all(addDays(today(), -30));
+  groups.push({ type: 'customer_overdue', level: 'warning', title: 'آجل متأخر أكثر من ٣٠ يومًا', link: '#/customers', count: overdue.length, items: overdue });
+
   const total = groups.reduce(function (sum, group) {
     return sum + group.count;
   }, 0);
@@ -99,7 +118,7 @@ module.exports = function adminRoutes(db) {
 
 
   router.get('/api/public-settings', requireAuth(db), function (req, res) {
-    const keys = ['pharmacy_name', 'pharmacy_phone', 'pharmacy_address', 'currency', 'tax_rate', 'expiry_alert_days', 'loyalty_enabled', 'version'];
+    const keys = ['pharmacy_name', 'pharmacy_phone', 'pharmacy_address', 'currency', 'tax_rate', 'expiry_alert_days', 'loyalty_enabled', 'loyalty_point_value', 'ui_direction', 'version'];
     const settings = {};
     for (const key of keys) {
       const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
@@ -320,6 +339,10 @@ module.exports = function adminRoutes(db) {
     const summary = seedDatabase(db);
     res.setHeader('Set-Cookie', 'sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
     res.json({ ok: true, summary: summary, message: 'تمت إعادة البيانات التجريبية، سجّل الدخول من جديد' });
+  });
+
+  router.get('/api/backup', requirePerm(db, 'settings.read'), function (req, res) {
+    res.json({ tables: Object.keys(BACKUP_TABLES) });
   });
 
   router.get('/api/backup/:table', requirePerm(db, 'settings.read'), function (req, res) {
