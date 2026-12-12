@@ -273,6 +273,7 @@ App.register('settings', {
       field('default_min_stock', 'الحد الأدنى الافتراضي', 'number') +
       field('loyalty_points_per_egp', 'نقاط لكل جنيه', 'number') +
       '<label class="field"><span>نظام الولاء</span><select data-setting="loyalty_enabled"><option value="1"' + (settings.loyalty_enabled === '1' ? ' selected' : '') + '>مفعّل</option><option value="0"' + (settings.loyalty_enabled === '0' ? ' selected' : '') + '>متوقف</option></select></label>' +
+      '<label class="field"><span>عرض الإيصال</span><select data-setting="printer_width"><option value="80"' + (settings.printer_width !== '58' ? ' selected' : '') + '>٨٠ مم</option><option value="58"' + (settings.printer_width === '58' ? ' selected' : '') + '>٥٨ مم</option></select></label>' +
       '<label class="field"><span>اتجاه الواجهة</span><select data-setting="ui_direction"><option value="rtl"' + (settings.ui_direction !== 'ltr' ? ' selected' : '') + '>من اليمين لليسار</option><option value="ltr"' + (settings.ui_direction === 'ltr' ? ' selected' : '') + '>من اليسار لليمين</option></select></label>' +
       '<label class="field"><span>اللغة</span><select data-setting="language"><option value="ar"' + (settings.language !== 'en' ? ' selected' : '') + '>العربية</option><option value="en"' + (settings.language === 'en' ? ' selected' : '') + '>English</option></select></label>' +
       '<label class="field full"><span>تذييل الإيصال</span><input data-setting="receipt_footer" value="' + Ui.esc(settings.receipt_footer || '') + '"></label>' +
@@ -290,7 +291,7 @@ App.register('settings', {
       '</div></div>' +
       '<div class="card"><div class="card-head"><h3>النسخ الاحتياطي والبيانات</h3></div>' +
       '<div class="mini-list" id="backup-list"><div class="muted small">جارٍ تحميل قائمة الجداول...</div></div>' +
-      '<a class="ghost-btn wide" href="/api/backup/full.json" style="margin-top:10px">تنزيل نسخة JSON كاملة</a>' +
+      '<a class="ghost-btn wide" href="/api/backup/json/full" style="margin-top:10px">تنزيل نسخة JSON كاملة</a>' +
       '<button class="danger-btn wide" id="reset-demo" style="margin-top:12px">إعادة تعيين البيانات التجريبية</button>' +
       '<p class="small muted" style="margin-top:6px">يمسح كل البيانات الحالية ويعيد بناء بيانات العرض من جديد.</p>' +
       '</div></div>';

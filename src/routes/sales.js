@@ -1,6 +1,6 @@
 // مسارات نقطة البيع والفواتير والورديات والفواتير المعلقة
 const express = require('express');
-const { now, round2, toInt, text, fail, nextNumber } = require('../util');
+const { now, today, round2, toInt, text, fail, nextNumber } = require('../util');
 const { requirePerm } = require('../auth');
 const { audit } = require('../audit');
 const { planAllocation, recordMovement, productStock, addStock } = require('../stock');
@@ -127,7 +127,15 @@ module.exports = function salesRoutes(db) {
       if (unitPrice < Number(product.cost)) {
         warnings.push('سعر ' + product.name + ' أقل من التكلفة');
       }
-      const lineDiscount = round2(Number(item.discount || 0));
+      let lineDiscount = round2(Number(item.discount || 0));
+      const offer = db
+        .prepare(
+          "SELECT percent FROM offers WHERE active = 1 AND starts_at <= ? AND ends_at >= ? AND ((target_type = 'product' AND target_id = ?) OR (target_type = 'category' AND target_id = ?)) ORDER BY percent DESC LIMIT 1"
+        )
+        .get(today(), today(), product.id, product.category_id || 0);
+      if (offer) {
+        lineDiscount = round2(lineDiscount + (quantity * unitPrice * Number(offer.percent)) / 100);
+      }
       const plan = planAllocation(db, product.id, quantity);
       for (const part of plan) {
         const share = round2((lineDiscount * part.quantity) / quantity);
@@ -233,6 +241,15 @@ module.exports = function salesRoutes(db) {
       }
     }
 
+    if (total >= 1000) {
+      db.prepare('INSERT INTO notifications (title, body, link, level, created_at) VALUES (?, ?, ?, ?, ?)').run(
+        'فاتورة كبيرة',
+        'فاتورة ' + invoiceNo + ' بقيمة ' + total,
+        '#/sales',
+        'info',
+        now()
+      );
+    }
     audit(db, req, 'sale', 'sale', saleId, 'فاتورة ' + invoiceNo + ' بقيمة ' + total);
     const sale = db.prepare('SELECT * FROM sales WHERE id = ?').get(saleId);
     const saleItems = db.prepare('SELECT * FROM sale_items WHERE sale_id = ?').all(saleId);

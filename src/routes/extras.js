@@ -148,8 +148,10 @@ module.exports = function extraRoutes(db, app) {
     const plan = bulkPricePlan(req.body || {});
     const column = plan.target === 'cost' ? 'cost' : 'price';
     const update = db.prepare('UPDATE products SET ' + column + ' = ?, updated_at = ? WHERE id = ?');
+    const history = db.prepare('INSERT INTO price_history (product_id, field, old_value, new_value, user_name, created_at) VALUES (?, ?, ?, ?, ?, ?)');
     for (const change of plan.changes) {
       update.run(change.new_value, now(), change.id);
+      history.run(change.id, column, change.old_value, change.new_value, req.user.name, now());
     }
     audit(db, req, 'bulk_price', 'product', null, 'تعديل ' + plan.target + ' بنسبة ' + plan.percent + '% على ' + plan.changes.length + ' صنف');
     res.json({ updated: plan.changes.length });
@@ -493,7 +495,7 @@ module.exports = function extraRoutes(db, app) {
   });
 
   // ---------- نسخة JSON كاملة ----------
-  router.get('/api/backup/full.json', requirePerm(db, 'settings.write'), function (req, res) {
+  router.get('/api/backup/json/full', requirePerm(db, 'settings.write'), function (req, res) {
     const tables = ['products', 'categories', 'customers', 'suppliers', 'sales', 'sale_items', 'purchases', 'purchase_items', 'product_batches', 'stock_movements', 'returns', 'return_items', 'shifts', 'expenses', 'settings'];
     const dump = { exported_at: now(), version: getSetting(db, 'version', '1.0.0'), tables: {} };
     for (const table of tables) {

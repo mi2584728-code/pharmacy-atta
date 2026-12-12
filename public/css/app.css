@@ -1149,6 +1149,11 @@ th.nums {
 }
 
 /* الإيصال */
+.receipt.receipt-58 {
+  width: 58mm;
+  font-size: 11px;
+}
+
 .receipt {
   width: 80mm;
   max-width: 100%;

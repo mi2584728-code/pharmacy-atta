@@ -84,7 +84,7 @@ async function run() {
     await page.screenshot({ path: SHOTS + '/02-dashboard.png', fullPage: true });
     console.log('dashboard: ok');
 
-    const routes = ['products', 'batches', 'inventory', 'suppliers', 'purchases', 'customers', 'sales', 'returns', 'alerts', 'reports', 'users', 'settings', 'audit', 'help'];
+    const routes = ['products', 'batches', 'inventory', 'suppliers', 'purchases', 'customers', 'sales', 'closing', 'offers', 'expenses', 'returns', 'alerts', 'reports', 'users', 'settings', 'audit', 'docs', 'help'];
     for (let i = 0; i < routes.length; i++) {
       const route = routes[i];
       await page.evaluate(function (name) {

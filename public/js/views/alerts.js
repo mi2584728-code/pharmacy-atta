@@ -61,7 +61,21 @@ App.register('alerts', {
           }
           dismissedHtml = dismissedHtml + '</div></div>';
         }
-        body.innerHTML = chips + (groups || Ui.empty('لا توجد تنبيهات في هذا التصنيف')) + dismissedHtml;
+        let notesHtml = '';
+        try {
+          const notes = await Api.get('/api/notifications');
+          let rows = '';
+          for (const note of notes.items) {
+            rows = rows + '<div class="mini-row"><span class="grow">' + Ui.esc(note.title) + ' <span class="muted small">' + Ui.esc(note.body || '') + '</span></span><span class="muted small">' + Ui.date(note.created_at, true) + '</span></div>';
+          }
+          notesHtml =
+            '<div class="card" style="margin-top:12px"><div class="card-head"><h3>إشعارات النظام (' + Ui.number(notes.unread) + ' غير مقروء)</h3><span class="spacer"></span><button class="ghost-btn small-btn" id="read-all-notes">تعليم الكل كمقروء</button></div><div class="mini-list">' +
+            (rows || '<span class="muted small">لا توجد إشعارات</span>') +
+            '</div></div>';
+        } catch (error) {
+          notesHtml = '';
+        }
+        body.innerHTML = chips + (groups || Ui.empty('لا توجد تنبيهات في هذا التصنيف')) + notesHtml + dismissedHtml;
       } catch (error) {
         body.innerHTML = Ui.empty(error.message);
       }
@@ -95,6 +109,12 @@ App.register('alerts', {
       if (!chip) return;
       state.type = chip.dataset.type;
       load();
+    });
+    body.addEventListener('click', async function (event) {
+      if (event.target.closest('#read-all-notes')) {
+        await Api.post('/api/notifications/read-all', {});
+        load();
+      }
     });
     container.querySelector('#refresh-alerts').addEventListener('click', load);
 

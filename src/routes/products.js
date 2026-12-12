@@ -237,6 +237,26 @@ module.exports = function productRoutes(db) {
       now(),
       id
     );
+    if (Number(existing.price) !== Number(body.price === undefined ? existing.price : body.price)) {
+      db.prepare('INSERT INTO price_history (product_id, field, old_value, new_value, user_name, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+        id,
+        'price',
+        Number(existing.price),
+        Number(body.price === undefined ? existing.price : body.price),
+        req.user.name,
+        now()
+      );
+    }
+    if (Number(existing.cost) !== Number(body.cost === undefined ? existing.cost : body.cost)) {
+      db.prepare('INSERT INTO price_history (product_id, field, old_value, new_value, user_name, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+        id,
+        'cost',
+        Number(existing.cost),
+        Number(body.cost === undefined ? existing.cost : body.cost),
+        req.user.name,
+        now()
+      );
+    }
     audit(db, req, 'update', 'product', id, 'تعديل صنف: ' + name);
     res.json({ product: productRow(db, id) });
   });

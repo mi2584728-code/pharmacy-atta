@@ -224,6 +224,27 @@ App.register('products', {
             Ui.money(batch.cost) +
             '</td></tr>';
         }
+        let historyRows = '';
+        try {
+          const history = await Api.get('/api/products/' + id + '/price-history');
+          for (const row of history.items) {
+            historyRows =
+              historyRows +
+              '<tr><td data-label="التاريخ">' +
+              Ui.date(row.created_at, true) +
+              '</td><td data-label="الحقل">' +
+              (row.field === 'price' ? 'سعر البيع' : 'التكلفة') +
+              '</td><td data-label="قبل">' +
+              Ui.money(row.old_value) +
+              '</td><td data-label="بعد">' +
+              Ui.money(row.new_value) +
+              '</td><td data-label="المستخدم">' +
+              Ui.esc(row.user_name || '') +
+              '</td></tr>';
+          }
+        } catch (error) {
+          historyRows = '';
+        }
         let movementRows = '';
         const typeNames = { sale: 'بيع', purchase: 'شراء', return: 'مرتجع', adjust: 'تسوية', damage: 'إعدام', void: 'إلغاء فاتورة', initial: 'رصيد افتتاحي' };
         for (const movement of data.movements) {
@@ -261,6 +282,10 @@ App.register('products', {
             '<div class="section-title" style="margin-top:14px">التشغيلات</div>' +
             '<div class="table-wrap"><table class="responsive"><thead><tr><th>التشغيلة</th><th>الانتهاء</th><th>الكمية</th><th>التكلفة</th></tr></thead><tbody>' +
             (batchRows || '<tr><td colspan="4" class="muted">لا توجد تشغيلات</td></tr>') +
+            '</tbody></table></div>' +
+            '<div class="section-title" style="margin-top:14px">سجل الأسعار</div>' +
+            '<div class="table-wrap"><table class="responsive"><thead><tr><th>التاريخ</th><th>الحقل</th><th>قبل</th><th>بعد</th><th>المستخدم</th></tr></thead><tbody>' +
+            (historyRows || '<tr><td colspan="5" class="muted">لا يوجد تغيير في الأسعار</td></tr>') +
             '</tbody></table></div>' +
             '<div class="section-title" style="margin-top:14px">آخر الحركات</div>' +
             '<div class="table-wrap"><table class="responsive"><thead><tr><th>التاريخ</th><th>النوع</th><th>الكمية</th><th>الرصيد</th></tr></thead><tbody>' +
@@ -307,7 +332,9 @@ App.register('products', {
                 '</div><div class="label-price">' +
                 Ui.money(item.price) +
                 '</div>' +
-                Barcode.svg(item.barcode, { moduleWidth: 1.2, height: 32, width: 120 }) +
+                (document.getElementById('label-type') && document.getElementById('label-type').value === 'code128'
+                  ? Barcode.code128(item.barcode, { moduleWidth: 1, height: 32 })
+                  : Barcode.svg(item.barcode, { moduleWidth: 1.2, height: 32, width: 120 })) +
                 '</div>';
             }
           }
@@ -317,7 +344,8 @@ App.register('products', {
         Ui.modal({
           title: 'طباعة ملصقات',
           content:
-            '<label class="field" style="max-width:180px"><span>عدد الملصقات لكل صنف</span><input type="number" id="label-copies" min="1" max="30" value="2"></label>' +
+            '<div class="form-grid" style="max-width:340px"><label class="field"><span>عدد الملصقات لكل صنف</span><input type="number" id="label-copies" min="1" max="30" value="2"></label>' +
+          '<label class="field"><span>نوع الباركود</span><select id="label-type"><option value="ean">EAN-13</option><option value="code128">Code128</option></select></label></div>' +
             '<div id="labels-preview" style="margin-top:12px">' +
             render(2) +
             '</div>',
@@ -328,6 +356,12 @@ App.register('products', {
             copiesInput.addEventListener('input', function () {
               preview.innerHTML = render(Math.max(1, Number(copiesInput.value || 1)));
             });
+            const typeInput = element.querySelector('#label-type');
+            if (typeInput) {
+              typeInput.addEventListener('change', function () {
+                preview.innerHTML = render(Math.max(1, Number(copiesInput.value || 1)));
+              });
+            }
             element.querySelector('#print-labels').addEventListener('click', function () {
               Ui.printHtml(render(Math.max(1, Number(copiesInput.value || 1))));
             });
@@ -544,6 +578,45 @@ App.register('products', {
         }
       });
     }
+
+    async function openPriceList() {
+      try {
+        const data = await Api.get('/api/price-list');
+        let rows = '';
+        let lastCategory = '';
+        for (const item of data.items) {
+          if (item.category !== lastCategory) {
+            rows = rows + '<tr><td colspan="3" style="font-weight:700;background:#f5f8f7">' + Ui.esc(item.category) + '</td></tr>';
+            lastCategory = item.category;
+          }
+          rows = rows + '<tr><td>' + Ui.esc(item.name) + '</td><td>' + Ui.esc(item.unit) + '</td><td>' + Ui.money(item.price) + '</td></tr>';
+        }
+        Ui.modal({
+          title: 'قائمة الأسعار',
+          content:
+            '<div style="max-height:60vh;overflow:auto"><table class="responsive"><thead><tr><th>الصنف</th><th>الوحدة</th><th>السعر</th></tr></thead><tbody>' +
+            rows +
+            '</tbody></table></div>',
+          footer: '<button class="ghost-btn" data-modal-close>إغلاق</button><button class="primary-btn" id="print-price-list">' + Icons.svg('print', 18) + ' طباعة</button>',
+          onMount: function (element) {
+            element.querySelector('#print-price-list').addEventListener('click', function () {
+              let html = '<h2>' + Ui.esc(data.pharmacy_name) + ' — قائمة الأسعار</h2><p>' + Ui.date(data.date) + '</p>';
+              html = html + '<table style="width:100%;border-collapse:collapse"><tr><th>الصنف</th><th>الوحدة</th><th>السعر</th></tr>';
+              for (const item of data.items) {
+                html = html + '<tr><td>' + Ui.esc(item.name) + '</td><td>' + Ui.esc(item.unit) + '</td><td>' + Ui.money(item.price) + '</td></tr>';
+              }
+              html = html + '</table>';
+              Ui.printHtml(html);
+            });
+          }
+        });
+      } catch (error) {
+        Ui.error(error);
+      }
+    }
+
+    const priceListButton = container.querySelector('#price-list');
+    if (priceListButton) priceListButton.addEventListener('click', openPriceList);
 
     const bulkButton = container.querySelector('#bulk-price');
     if (bulkButton) bulkButton.addEventListener('click', openBulkPrice);

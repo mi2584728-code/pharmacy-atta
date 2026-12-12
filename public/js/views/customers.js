@@ -136,6 +136,7 @@ App.register('customers', {
             '</tbody></table></div>',
           footer:
             '<button class="ghost-btn" id="print-customer">' + Icons.svg('print', 16) + ' طباعة</button>' +
+            (data.customer.phone ? '<a class="ghost-btn" id="wa-customer" target="_blank" rel="noopener" href="#">واتساب</a>' : '') +
             (App.can('customers.write') ? '<button class="primary-btn" id="pay-customer">تسجيل سداد</button>' : ''),
           onMount: function (element, close) {
             element.querySelector('#print-customer').addEventListener('click', function () {
@@ -148,6 +149,13 @@ App.register('customers', {
               html = html + '</table>';
               Ui.printHtml(html);
             });
+            const waButton = element.querySelector('#wa-customer');
+            if (waButton) {
+              const phone = String(data.customer.phone).replace(/\D/g, '');
+              const international = phone.indexOf('0') === 0 ? '20' + phone.slice(1) : phone;
+              const text = encodeURIComponent('كشف حساب ' + data.customer.name + ' — الرصيد: ' + Ui.money(data.customer.balance));
+              waButton.setAttribute('href', 'https://wa.me/' + international + '?text=' + text);
+            }
             const payButton = element.querySelector('#pay-customer');
             if (payButton) {
               payButton.addEventListener('click', function () {

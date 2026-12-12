@@ -33,6 +33,8 @@ App.register('help', {
       '<div class="row"><span>F2</span><span>الانتقال لمربع البحث في نقطة البيع</span></div>' +
       '<div class="row"><span>F4</span><span>حفظ الفاتورة الحالية</span></div>' +
       '<div class="row"><span>Enter</span><span>إضافة الصنف بالباركود مباشرة</span></div>' +
+      '<div class="row"><span>Ctrl + K</span><span>البحث الشامل في الأصناف والعملاء والفواتير والموردين</span></div>' +
+      '<div class="row"><span>؟</span><span>فتح صفحة المساعدة في أي وقت</span></div>' +
       '</div></div>';
   }
 });

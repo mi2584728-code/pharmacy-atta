@@ -19,11 +19,12 @@ const Receipt = {
         Number(item.line_total).toFixed(2) +
         '</td></tr>';
     }
+    const width = (settings && settings.printer_width) === '58' ? ' receipt-58' : '';
     const total = Number(sale.total);
     const paid = Number(sale.paid);
     const change = Number(sale.change_due || 0);
     return (
-      '<div class="receipt" dir="rtl">' +
+      '<div class="receipt' + width + '" dir="rtl">' +
       '<h4>' +
       Ui.esc(pharmacy) +
       '</h4>' +

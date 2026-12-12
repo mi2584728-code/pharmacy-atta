@@ -66,6 +66,7 @@ app.use(require('./src/routes/customers')(db));
 app.use(require('./src/routes/reports')(db));
 app.use(require('./src/routes/admin')(db));
 app.use(require('./src/routes/extras')(db, app));
+app.use(require('./src/routes/phase2')(db));
 
 app.use('/api', function (req, res) {
   res.status(404).json({ error: 'المسار غير موجود' });

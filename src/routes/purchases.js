@@ -179,6 +179,13 @@ module.exports = function purchaseRoutes(db) {
     const total = recalcTotals(db, id);
     const paid = round2(Math.min(Number((req.body || {}).paid || 0), total));
     db.prepare('UPDATE purchases SET status = ?, received_at = ?, paid = ? WHERE id = ?').run('received', now(), paid, id);
+    db.prepare('INSERT INTO notifications (title, body, link, level, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      'استلام أمر شراء',
+      'تم استلام ' + purchase.invoice_no + ' بقيمة ' + total,
+      '#/purchases',
+      'success',
+      now()
+    );
     audit(db, req, 'receive', 'purchase', id, 'استلام أمر شراء بقيمة ' + total);
     res.json({ purchase: loadPurchase(db, id).purchase, warnings: warnings });
   });

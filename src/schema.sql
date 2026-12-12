@@ -362,3 +362,55 @@ CREATE TABLE IF NOT EXISTS alert_dismissals (
   user_name TEXT,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS daily_closings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  closing_date TEXT NOT NULL UNIQUE,
+  total_sales REAL NOT NULL DEFAULT 0,
+  total_returns REAL NOT NULL DEFAULT 0,
+  cash_total REAL NOT NULL DEFAULT 0,
+  card_total REAL NOT NULL DEFAULT 0,
+  wallet_total REAL NOT NULL DEFAULT 0,
+  credit_total REAL NOT NULL DEFAULT 0,
+  expenses_total REAL NOT NULL DEFAULT 0,
+  expected_cash REAL NOT NULL DEFAULT 0,
+  counted_cash REAL NOT NULL DEFAULT 0,
+  difference REAL NOT NULL DEFAULT 0,
+  invoices INTEGER NOT NULL DEFAULT 0,
+  notes TEXT,
+  user_id INTEGER,
+  user_name TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  target_type TEXT NOT NULL DEFAULT 'product',
+  target_id INTEGER NOT NULL,
+  percent REAL NOT NULL DEFAULT 0,
+  starts_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS price_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL,
+  field TEXT NOT NULL,
+  old_value REAL NOT NULL,
+  new_value REAL NOT NULL,
+  user_name TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  body TEXT,
+  link TEXT,
+  level TEXT NOT NULL DEFAULT 'info',
+  read_at TEXT,
+  created_at TEXT NOT NULL
+);

@@ -3,6 +3,7 @@ const NAV = [
   { id: 'dashboard', title: 'لوحة التحكم', icon: 'dashboard', perm: 'reports.read' },
   { id: 'pos', title: 'نقطة البيع', icon: 'cart', perm: 'sales.write' },
   { id: 'sales', title: 'الفواتير', icon: 'receipt', perm: 'sales.read' },
+  { id: 'closing', title: 'التقفيل اليومي', icon: 'money', perm: 'sales.read' },
   { id: 'returns', title: 'المرتجعات', icon: 'returns', perm: 'returns.read' },
   { id: 'products', title: 'الأصناف', icon: 'pill', perm: 'products.read' },
   { id: 'batches', title: 'التشغيلات والصلاحية', icon: 'calendar', perm: 'inventory.read' },
@@ -10,6 +11,8 @@ const NAV = [
   { id: 'suppliers', title: 'الموردون', icon: 'factory', perm: 'suppliers.read' },
   { id: 'purchases', title: 'المشتريات', icon: 'truck', perm: 'purchases.read' },
   { id: 'customers', title: 'العملاء', icon: 'users', perm: 'customers.read' },
+  { id: 'offers', title: 'العروض', icon: 'store', perm: 'products.read' },
+  { id: 'expenses', title: 'المصروفات', icon: 'money', perm: 'reports.read' },
   { id: 'alerts', title: 'التنبيهات', icon: 'bell', perm: 'products.read' },
   { id: 'reports', title: 'التقارير', icon: 'chart', perm: 'reports.read' },
   { id: 'users', title: 'المستخدمون', icon: 'key', perm: 'users.read' },
@@ -343,6 +346,9 @@ const App = {
     document.getElementById('user-btn').addEventListener('click', App.openUserMenu);
 
     document.addEventListener('keydown', function (event) {
+      if (event.key === '?' && App.state.user) {
+        location.hash = '#/help';
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         if (App.state.user) App.openSearch();
