@@ -6,7 +6,8 @@ const { audit } = require('../audit');
 
 const BALANCE_EXPR =
   "COALESCE((SELECT SUM(total - paid) FROM purchases pu WHERE pu.supplier_id = s.id AND pu.status = 'received'), 0) - " +
-  'COALESCE((SELECT SUM(amount) FROM supplier_payments sp WHERE sp.supplier_id = s.id), 0)';
+  'COALESCE((SELECT SUM(amount) FROM supplier_payments sp WHERE sp.supplier_id = s.id), 0) - ' +
+  'COALESCE((SELECT SUM(total) FROM supplier_returns sr WHERE sr.supplier_id = s.id), 0)';
 
 module.exports = function supplierRoutes(db) {
   const router = express.Router();

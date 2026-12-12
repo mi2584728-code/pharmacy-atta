@@ -4,7 +4,7 @@ App.register('purchases', {
     const state = { page: 1, status: params.get('status') || '', suppliers: [] };
 
     container.innerHTML =
-      Ui.pageHeader('المشتريات', 'أوامر الشراء والاستلام وزيادة المخزون', App.can('purchases.write') ? '<button class="primary-btn" id="new-purchase">' + Icons.svg('plus', 18) + ' أمر شراء جديد</button>' : '') +
+      Ui.pageHeader('المشتريات', 'أوامر الشراء والاستلام ومرتجعات الموردين', App.can('purchases.write') ? '<button class="ghost-btn" id="low-stock-order">طلب من النواقص</button><button class="ghost-btn" id="supplier-returns">مرتجعات الموردين</button><button class="primary-btn" id="new-purchase">' + Icons.svg('plus', 18) + ' أمر شراء جديد</button>' : '') +
       '<div class="toolbar"><select id="purchase-status"><option value="">كل الحالات</option><option value="draft">مسودة</option><option value="received">مستلم</option><option value="cancelled">ملغي</option></select></div>' +
       '<div id="purchases-table"></div><div id="purchases-pagination"></div>';
 
@@ -275,6 +275,125 @@ App.register('purchases', {
         }
       });
     }
+
+    async function openSupplierReturns() {
+      try {
+        const data = await Api.get('/api/supplier-returns');
+        let rows = '';
+        for (const row of data.items) {
+          rows =
+            rows +
+            '<div class="mini-row"><span class="grow">' +
+            Ui.esc(row.return_no) +
+            ' — ' +
+            Ui.esc(row.supplier_name) +
+            ' <span class="muted small">(' +
+            row.items_count +
+            ' صنف)</span></span><strong>' +
+            Ui.money(row.total) +
+            '</strong><span class="muted small">' +
+            Ui.date(row.created_at) +
+            '</span></div>';
+        }
+        Ui.modal({
+          title: 'مرتجعات الموردين',
+          content: rows ? '<div class="mini-list">' + rows + '</div>' : Ui.empty('لا توجد مرتجعات للموردين'),
+          footer: App.can('purchases.write') ? '<button class="ghost-btn" data-modal-close>إغلاق</button><button class="primary-btn" id="new-supplier-return">مرتجع جديد</button>' : '<button class="ghost-btn" data-modal-close>إغلاق</button>',
+          onMount: function (element, close) {
+            const button = element.querySelector('#new-supplier-return');
+            if (button) {
+              button.addEventListener('click', function () {
+                close();
+                newSupplierReturn();
+              });
+            }
+          }
+        });
+      } catch (error) {
+        Ui.error(error);
+      }
+    }
+
+    function newSupplierReturn() {
+      let options = '';
+      for (const supplier of state.suppliers) {
+        options = options + '<option value="' + supplier.id + '">' + Ui.esc(supplier.name) + '</option>';
+      }
+      Ui.modal({
+        title: 'مرتجع للمورد',
+        content:
+          '<div class="form-grid">' +
+          '<label class="field"><span>المورد</span><select id="sr-supplier">' + options + '</select></label>' +
+          '<label class="field"><span>السبب</span><input id="sr-reason" placeholder="صنف تالف / قرب الانتهاء"></label>' +
+          '</div>' +
+          ProductPicker.html('sr-product', 'الصنف المرتجع') +
+          '<div class="form-grid" style="margin-top:8px">' +
+          '<label class="field"><span>التشغيلة</span><select id="sr-batch"><option value="">اختر الصنف أولًا</option></select></label>' +
+          '<label class="field"><span>الكمية</span><input type="number" id="sr-qty" min="1" value="1"></label>' +
+          '</div>',
+        footer: '<button class="ghost-btn" data-modal-close>إلغاء</button><button class="primary-btn" id="save-supplier-return">حفظ المرتجع</button>',
+        onMount: function (element, close) {
+          let selected = null;
+          ProductPicker.bind('sr-product', async function (product) {
+            selected = product;
+            const data = await Api.get('/api/products/' + product.id + '/batches');
+            let batches = '';
+            for (const batch of data.batches) {
+              if (Number(batch.quantity) <= 0) continue;
+              batches = batches + '<option value="' + batch.id + '">' + Ui.esc(batch.batch_no || 'بدون رقم') + ' — ' + Ui.date(batch.expiry_date) + ' — ' + batch.quantity + '</option>';
+            }
+            element.querySelector('#sr-batch').innerHTML = batches || '<option value="">لا توجد تشغيلات بها رصيد</option>';
+          });
+          element.querySelector('#save-supplier-return').addEventListener('click', async function () {
+            if (!selected) {
+              Ui.toast('اختر الصنف أولًا', 'error');
+              return;
+            }
+            try {
+              const result = await Api.post('/api/supplier-returns', {
+                supplier_id: Number(element.querySelector('#sr-supplier').value),
+                reason: element.querySelector('#sr-reason').value.trim() || 'مرتجع للمورد',
+                items: [{ batch_id: Number(element.querySelector('#sr-batch').value), quantity: Number(element.querySelector('#sr-qty').value || 0) }]
+              });
+              Ui.toast('تم حفظ المرتجع ' + result.return_no, 'success');
+              close();
+              load();
+              App.refreshAlerts();
+            } catch (error) {
+              Ui.error(error);
+            }
+          });
+        }
+      });
+    }
+
+    const lowStockButton = container.querySelector('#low-stock-order');
+    if (lowStockButton) lowStockButton.addEventListener('click', function () {
+      let options = '';
+      for (const supplier of state.suppliers) {
+        options = options + '<option value="' + supplier.id + '">' + Ui.esc(supplier.name) + '</option>';
+      }
+      Ui.modal({
+        title: 'طلب شراء من النواقص',
+        content: '<p class="small muted">سيُنشأ طلب مسودة بكل الأصناف التي وصلت للحد الأدنى بكمية تعيد رصيدها.</p><label class="field"><span>المورد</span><select id="ls-supplier">' + options + '</select></label>',
+        footer: '<button class="ghost-btn" data-modal-close>إلغاء</button><button class="primary-btn" id="ls-create">إنشاء الطلب</button>',
+        onMount: function (element, close) {
+          element.querySelector('#ls-create').addEventListener('click', async function () {
+            try {
+              const data = await Api.post('/api/purchases/from-low-stock', { supplier_id: Number(element.querySelector('#ls-supplier').value) });
+              Ui.toast('تم إنشاء طلب ب' + Ui.number(data.items) + ' صنف', 'success');
+              close();
+              load();
+            } catch (error) {
+              Ui.error(error);
+            }
+          });
+        }
+      });
+    });
+
+    const supplierReturnsButton = container.querySelector('#supplier-returns');
+    if (supplierReturnsButton) supplierReturnsButton.addEventListener('click', openSupplierReturns);
 
     tableBox.addEventListener('click', function (event) {
       const button = event.target.closest('[data-view]');

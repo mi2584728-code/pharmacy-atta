@@ -6,7 +6,8 @@ App.register('users', {
         'المستخدمون والصلاحيات',
         'كل مستخدم بدوره، والصلاحيات قابلة للتعديل',
         '<button class="ghost-btn" id="roles-btn">الأدوار والصلاحيات</button><button class="primary-btn" id="add-user">' + Icons.svg('plus', 18) + ' مستخدم جديد</button>'
-      ) + '<div id="users-table"></div>';
+      ) + '<div class="card" style="margin-bottom:12px"><div class="card-head"><h3>نشاط المستخدمين</h3></div><div id="users-activity" class="mini-list"><span class="muted small">جارٍ التحميل...</span></div></div>' +
+      '<div id="users-table"></div>';
 
     const tableBox = container.querySelector('#users-table');
 
@@ -220,6 +221,18 @@ App.register('users', {
     });
     container.querySelector('#roles-btn').addEventListener('click', openRoles);
 
+    Api.get('/api/users/activity')
+      .then(function (data) {
+        let rows = '';
+        for (const row of data.rows) {
+          rows = rows + '<div class="mini-row"><span class="grow">' + Ui.esc(row.name) + ' <span class="muted small">' + Ui.esc(row.username) + '</span></span><span class="badge info">' + Ui.number(row.invoices) + ' فاتورة</span><strong>' + Ui.money(row.total) + '</strong></div>';
+        }
+        container.querySelector('#users-activity').innerHTML = rows || '<span class="muted small">لا يوجد نشاط</span>';
+      })
+      .catch(function () {
+        container.querySelector('#users-activity').innerHTML = '<span class="muted small">تعذر التحميل</span>';
+      });
+
     await load();
   }
 });
@@ -265,6 +278,7 @@ App.register('settings', {
       '<label class="field full"><span>تذييل الإيصال</span><input data-setting="receipt_footer" value="' + Ui.esc(settings.receipt_footer || '') + '"></label>' +
       '</div></div>' +
       '</div>' +
+      '<div class="card" style="margin-top:12px"><div class="card-head"><h3>الجلسات النشطة</h3><span class="spacer"></span><button class="danger-btn small-btn" id="logout-all">إلغاء كل الجلسات</button></div><div id="sessions-list" class="mini-list"><span class="muted small">جارٍ التحميل...</span></div></div>' +
       '<div class="grid-2" style="margin-top:12px">' +
       '<div class="card"><div class="card-head"><h3>معلومات النظام</h3></div><div class="kv">' +
       '<div class="row"><span>الإصدار</span><strong>' + Ui.esc(info.version) + '</strong></div>' +
@@ -276,6 +290,7 @@ App.register('settings', {
       '</div></div>' +
       '<div class="card"><div class="card-head"><h3>النسخ الاحتياطي والبيانات</h3></div>' +
       '<div class="mini-list" id="backup-list"><div class="muted small">جارٍ تحميل قائمة الجداول...</div></div>' +
+      '<a class="ghost-btn wide" href="/api/backup/full.json" style="margin-top:10px">تنزيل نسخة JSON كاملة</a>' +
       '<button class="danger-btn wide" id="reset-demo" style="margin-top:12px">إعادة تعيين البيانات التجريبية</button>' +
       '<p class="small muted" style="margin-top:6px">يمسح كل البيانات الحالية ويعيد بناء بيانات العرض من جديد.</p>' +
       '</div></div>';
@@ -307,6 +322,32 @@ App.register('settings', {
       }
     });
 
+    Api.get('/api/sessions')
+      .then(function (data) {
+        let rows = '';
+        for (const session of data.items) {
+          rows = rows + '<div class="mini-row"><span class="grow">' + Ui.esc(session.name) + ' <span class="muted small">' + Ui.esc(session.username) + ' — ' + Ui.date(session.created_at, true) + '</span></span><span class="muted small">' + Ui.esc(session.token_tail) + '</span></div>';
+        }
+        container.querySelector('#sessions-list').innerHTML = rows || '<span class="muted small">لا توجد جلسات</span>';
+      })
+      .catch(function () {
+        container.querySelector('#sessions-list').innerHTML = '<span class="muted small">تعذر تحميل الجلسات</span>';
+      });
+
+    container.querySelector('#logout-all').addEventListener('click', async function () {
+      const confirmed = await Ui.confirm('سيتم إخراج كل المستخدمين من كل الأجهزة. متابعة؟', { okText: 'إلغاء الجلسات' });
+      if (!confirmed) return;
+      try {
+        const result = await Api.post('/api/sessions/logout-all', {});
+        Ui.toast('تم إلغاء ' + Ui.number(result.deleted) + ' جلسة، سجّل الدخول من جديد', 'success');
+        setTimeout(function () {
+          location.reload();
+        }, 1200);
+      } catch (error) {
+        Ui.error(error);
+      }
+    });
+
     container.querySelector('#reset-demo').addEventListener('click', async function () {
       const confirmed = await Ui.confirm('سيتم مسح كل البيانات وإعادة البيانات التجريبية. متابعة؟', { okText: 'إعادة التعيين' });
       if (!confirmed) return;
@@ -320,6 +361,39 @@ App.register('settings', {
         Ui.error(error);
       }
     });
+  }
+});
+
+// توثيق الـAPI
+App.register('docs', {
+  render: async function (container) {
+    Ui.loading(container, 'جارٍ تحميل توثيق الـAPI...');
+    try {
+      const data = await Api.get('/api/docs');
+      let rows = '';
+      for (const route of data.routes) {
+        rows =
+          rows +
+          '<div class="mini-row"><span class="grow"><span class="nums">' +
+          Ui.esc(route.path) +
+          '</span></span><span class="badge info">' +
+          Ui.esc(route.methods.join(' / ')) +
+          '</span></div>';
+      }
+      container.innerHTML =
+        Ui.pageHeader('توثيق الـAPI', Ui.number(data.count) + ' نقطة وصول مستخدمة في النظام', '') +
+        '<div class="grid-2"><div class="card"><div class="card-head"><h3>نقاط الوصول</h3></div><div class="mini-list" style="max-height:70vh;overflow:auto">' +
+        rows +
+        '</div></div><div class="card"><div class="card-head"><h3>الصلاحيات</h3></div><div class="mini-list">' +
+        data.permissions
+          .map(function (permission) {
+            return '<div class="mini-row"><span class="grow nums">' + Ui.esc(permission) + '</span></div>';
+          })
+          .join('') +
+        '</div></div></div>';
+    } catch (error) {
+      container.innerHTML = Ui.empty(error.message);
+    }
   }
 });
 

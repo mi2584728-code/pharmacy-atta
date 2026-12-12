@@ -1,6 +1,6 @@
 // عامل الخدمة: يخزن الواجهة فقط، ولا يخزن أي طلب API
 const CACHE_NAME = 'atta-pharmacy-v1';
-const SHELL = ['/', '/index.html', '/css/app.css', '/js/app.js'];
+const SHELL = ['/', '/index.html', '/offline.html', '/css/app.css', '/js/app.js'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -39,7 +39,10 @@ self.addEventListener('fetch', function (event) {
         return response;
       })
       .catch(function () {
-        return caches.match(request);
+        return caches.match(request).then(function (cached) {
+          if (cached) return cached;
+          return caches.match('/offline.html');
+        });
       })
   );
 });

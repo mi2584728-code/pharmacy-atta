@@ -16,7 +16,12 @@ App.register('reports', {
       { key: 'tax', title: 'تقرير الضريبة', hint: 'الضريبة المحصلة يوميًا', icon: 'receipt' },
       { key: 'dead-stock', title: 'الأصناف الراكدة', hint: 'أصناف بدون بيع ٦٠ يومًا', icon: 'filter' },
       { key: 'expenses', title: 'تقرير المصروفات', hint: 'مصروفات التشغيل حسب النوع', icon: 'money' },
-      { key: 'payments', title: 'طرق الدفع', hint: 'توزيع المبيعات على طرق الدفع', icon: 'money' }
+      { key: 'payments', title: 'طرق الدفع', hint: 'توزيع المبيعات على طرق الدفع', icon: 'money' },
+      { key: 'abc', title: 'تحليل ABC', hint: 'ترتيب الأصناف بأهميتها في الإيراد', icon: 'chart' },
+      { key: 'turnover', title: 'دوران المخزون', hint: 'سرعة بيع كل صنف وأيام التغطية', icon: 'box' },
+      { key: 'top-customers', title: 'أفضل العملاء', hint: 'ترتيب العملاء بالشراء والنقاط', icon: 'users' },
+      { key: 'supplier-performance', title: 'أداء الموردين', hint: 'المشتريات ومدة التوريد والمستحق', icon: 'factory' },
+      { key: 'monthly-comparison', title: 'مقارنة الشهور', hint: 'مبيعات كل شهر في آخر سنة', icon: 'calendar' }
     ];
 
     container.innerHTML = Ui.pageHeader('التقارير', 'كل تقرير بفلتر تاريخ وتصدير CSV وطباعة', '') + '<div id="reports-body"></div>';
@@ -59,6 +64,8 @@ App.register('reports', {
           data = await Api.get('/api/reports/stock-valuation');
         } else if (key === 'dead-stock') {
           data = await Api.get('/api/reports/dead-stock?days=60');
+        } else if (key === 'abc' || key === 'turnover' || key === 'top-customers' || key === 'supplier-performance' || key === 'monthly-comparison') {
+          data = await Api.get('/api/reports/' + key + (key === 'turnover' ? '?days=90' : query));
         } else if (key === 'shifts') {
           data = await Api.get('/api/reports/shifts');
         } else {
@@ -192,6 +199,8 @@ App.register('reports', {
               data.rows,
               { emptyMessage: 'لا توجد مرتجعات' }
             );
+        } else if (key === 'abc' || key === 'turnover' || key === 'top-customers' || key === 'supplier-performance' || key === 'monthly-comparison') {
+          data = await Api.get('/api/reports/' + key + (key === 'turnover' ? '?days=90' : query));
         } else if (key === 'shifts') {
           content = Ui.table(
             [
@@ -246,6 +255,71 @@ App.register('reports', {
               data.rows,
               { emptyMessage: 'لا توجد مصروفات' }
             );
+        } else if (key === 'abc') {
+          content =
+            '<div class="stat-grid">' + money('إجمالي الإيراد', Ui.money(data.total)) + money('عدد الأصناف', Ui.number(data.rows.length)) + '</div>' +
+            Ui.table(
+              [
+                { title: '#', render: function (row) { return Ui.number(row.rank); } },
+                { title: 'الصنف', render: function (row) { return Ui.esc(row.name); } },
+                { title: 'الفئة', render: function (row) { return Ui.badge(row.grade, row.grade === 'A' ? 'ok' : row.grade === 'B' ? 'warn' : 'neutral'); } },
+                { title: 'الكمية', align: 'end', render: function (row) { return Ui.number(row.quantity); } },
+                { title: 'الإيراد', align: 'end', render: function (row) { return Ui.money(row.revenue); } },
+                { title: 'التراكمي %', align: 'end', render: function (row) { return row.cumulative_share + '%'; } }
+              ],
+              data.rows,
+              { emptyMessage: 'لا توجد مبيعات في هذه الفترة' }
+            );
+        } else if (key === 'turnover') {
+          content =
+            '<div class="stat-grid">' + money('الفترة', data.days + ' يوم') + money('أصناف', Ui.number(data.rows.length)) + '</div>' +
+            Ui.table(
+              [
+                { title: 'الصنف', render: function (row) { return Ui.esc(row.name); } },
+                { title: 'مبيعات الفترة', align: 'end', render: function (row) { return Ui.number(row.sold); } },
+                { title: 'الرصيد', align: 'end', render: function (row) { return Ui.number(row.stock); } },
+                { title: 'متوسط يومي', align: 'end', render: function (row) { return Ui.number(row.per_day); } },
+                { title: 'أيام التغطية', align: 'end', render: function (row) { return row.days_of_stock === null ? '—' : Ui.number(row.days_of_stock); } },
+                { title: 'الدوران', align: 'end', render: function (row) { return row.turnover === null ? '—' : Ui.number(row.turnover); } }
+              ],
+              data.rows,
+              { emptyMessage: 'لا توجد بيانات' }
+            );
+        } else if (key === 'top-customers') {
+          content = Ui.table(
+            [
+              { title: 'العميل', render: function (row) { return Ui.esc(row.name); } },
+              { title: 'الهاتف', render: function (row) { return Ui.esc(row.phone || '—'); } },
+              { title: 'الفواتير', align: 'end', render: function (row) { return Ui.number(row.invoices); } },
+              { title: 'إجمالي الشراء', align: 'end', render: function (row) { return Ui.money(row.total); } },
+              { title: 'النقاط', align: 'end', render: function (row) { return Ui.number(row.points); } },
+              { title: 'الرصيد', align: 'end', render: function (row) { return Ui.money(row.balance); } }
+            ],
+            data.rows,
+            { emptyMessage: 'لا يوجد عملاء' }
+          );
+        } else if (key === 'supplier-performance') {
+          content = Ui.table(
+            [
+              { title: 'المورد', render: function (row) { return Ui.esc(row.name); } },
+              { title: 'الأوامر', align: 'end', render: function (row) { return Ui.number(row.orders); } },
+              { title: 'المشتريات', align: 'end', render: function (row) { return Ui.money(row.total); } },
+              { title: 'المستحق', align: 'end', render: function (row) { return Ui.money(row.due); } },
+              { title: 'مدة التوريد (يوم)', align: 'end', render: function (row) { return Ui.number(row.lead_days); } }
+            ],
+            data.rows,
+            { emptyMessage: 'لا يوجد موردون' }
+          );
+        } else if (key === 'monthly-comparison') {
+          content = Ui.table(
+            [
+              { title: 'الشهر', render: function (row) { return Ui.esc(row.month); } },
+              { title: 'الفواتير', align: 'end', render: function (row) { return Ui.number(row.invoices); } },
+              { title: 'المبيعات', align: 'end', render: function (row) { return Ui.money(row.total); } }
+            ],
+            data.rows,
+            { emptyMessage: 'لا توجد بيانات' }
+          );
         } else if (key === 'payments') {
           const total = data.rows.reduce(function (sum, row) { return sum + row.total; }, 0);
           content =

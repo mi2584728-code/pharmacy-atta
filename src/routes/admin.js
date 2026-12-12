@@ -103,10 +103,16 @@ function buildAlerts(db) {
     .all(addDays(today(), -30));
   groups.push({ type: 'customer_overdue', level: 'warning', title: 'آجل متأخر أكثر من ٣٠ يومًا', link: '#/customers', count: overdue.length, items: overdue });
 
-  const total = groups.reduce(function (sum, group) {
+  const dismissed = db.prepare('SELECT alert_key FROM alert_dismissals WHERE until_date >= ?').all(today()).map(function (row) {
+    return row.alert_key;
+  });
+  const visible = groups.filter(function (group) {
+    return group.count > 0 && dismissed.indexOf(group.type) < 0;
+  });
+  const total = visible.reduce(function (sum, group) {
     return sum + group.count;
   }, 0);
-  return { groups: groups, total: total, expiry_alert_days: alertDays };
+  return { groups: groups, visible: visible, dismissed: dismissed, total: total, expiry_alert_days: alertDays };
 }
 
 module.exports = function adminRoutes(db) {

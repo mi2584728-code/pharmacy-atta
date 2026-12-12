@@ -15,6 +15,7 @@ const NAV = [
   { id: 'users', title: 'المستخدمون', icon: 'key', perm: 'users.read' },
   { id: 'settings', title: 'الإعدادات', icon: 'settings', perm: 'settings.read' },
   { id: 'audit', title: 'سجل التدقيق', icon: 'audit', perm: 'audit.read' },
+  { id: 'docs', title: 'توثيق API', icon: 'audit', perm: null },
   { id: 'help', title: 'مساعدة', icon: 'help', perm: null }
 ];
 
@@ -214,6 +215,56 @@ const App = {
     });
   },
 
+  openSearch: function () {
+    Ui.modal({
+      title: 'بحث شامل',
+      content:
+        '<label class="field"><span>ابحث عن صنف أو عميل أو فاتورة أو مورد</span><input type="search" id="global-search" placeholder="اكتب حرفين على الأقل" autocomplete="off"></label>' +
+        '<div id="global-results" style="margin-top:10px"></div>',
+      footer: '<button class="ghost-btn" data-modal-close>إغلاق</button>',
+      onMount: function (element, close) {
+        const input = element.querySelector('#global-search');
+        const results = element.querySelector('#global-results');
+        input.focus();
+        input.addEventListener(
+          'input',
+          Ui.debounce(async function () {
+            const term = input.value.trim();
+            if (term.length < 2) {
+              results.innerHTML = '';
+              return;
+            }
+            try {
+              const data = await Api.get('/api/search?q=' + encodeURIComponent(term));
+              let html = '';
+              for (const product of data.products) {
+                html = html + '<div class="mini-row"><span class="grow">' + Ui.esc(product.name) + ' <span class="muted small">' + Ui.esc(product.barcode) + '</span></span><button class="ghost-btn small-btn" data-goto="products">فتح</button></div>';
+              }
+              for (const customer of data.customers) {
+                html = html + '<div class="mini-row"><span class="grow">' + Ui.esc(customer.name) + ' <span class="muted small">' + Ui.esc(customer.phone || '') + '</span></span><button class="ghost-btn small-btn" data-goto="customers">فتح</button></div>';
+              }
+              for (const sale of data.sales) {
+                html = html + '<div class="mini-row"><span class="grow">' + Ui.esc(sale.invoice_no) + ' — ' + Ui.money(sale.total) + '</span><button class="ghost-btn small-btn" data-goto="sales">فتح</button></div>';
+              }
+              for (const supplier of data.suppliers) {
+                html = html + '<div class="mini-row"><span class="grow">' + Ui.esc(supplier.name) + '</span><button class="ghost-btn small-btn" data-goto="suppliers">فتح</button></div>';
+              }
+              results.innerHTML = html || '<div class="muted small">لا توجد نتائج</div>';
+            } catch (error) {
+              Ui.error(error);
+            }
+          }, 300)
+        );
+        results.addEventListener('click', function (event) {
+          const button = event.target.closest('[data-goto]');
+          if (!button) return;
+          close();
+          location.hash = '#/' + button.dataset.goto;
+        });
+      }
+    });
+  },
+
   openPasswordModal: function () {
     Ui.modal({
       title: 'تغيير كلمة المرور',
@@ -290,6 +341,13 @@ const App = {
       location.hash = '#/alerts';
     });
     document.getElementById('user-btn').addEventListener('click', App.openUserMenu);
+
+    document.addEventListener('keydown', function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (App.state.user) App.openSearch();
+      }
+    });
 
     document.addEventListener('click', function (event) {
       const navTarget = event.target.closest('[data-nav]');

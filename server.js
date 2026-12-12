@@ -9,6 +9,7 @@ const { now, AppError } = require('./src/util');
 
 const app = express();
 app.set('etag', false);
+app.disable('x-powered-by');
 const db = openDatabase();
 
 global.bootTime = now();
@@ -23,6 +24,14 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api', function (req, res, next) {
   res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+app.use(function (req, res, next) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
   next();
 });
 
@@ -56,6 +65,7 @@ app.use(require('./src/routes/returns')(db));
 app.use(require('./src/routes/customers')(db));
 app.use(require('./src/routes/reports')(db));
 app.use(require('./src/routes/admin')(db));
+app.use(require('./src/routes/extras')(db, app));
 
 app.use('/api', function (req, res) {
   res.status(404).json({ error: 'المسار غير موجود' });

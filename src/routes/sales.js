@@ -27,6 +27,11 @@ function shiftTotals(db, shiftId) {
     )
     .get(shiftId);
   const returnsRow = db.prepare('SELECT COALESCE(SUM(total), 0) AS total FROM returns WHERE shift_id = ?').get(shiftId);
+  const cashRow = db
+    .prepare(
+      "SELECT COALESCE(SUM(CASE WHEN type = 'deposit' THEN amount ELSE 0 END), 0) AS deposits, COALESCE(SUM(CASE WHEN type = 'withdraw' THEN amount ELSE 0 END), 0) AS withdrawals FROM cash_movements WHERE shift_id = ?"
+    )
+    .get(shiftId);
   return {
     cash: round2(Number(row.cash)),
     card: round2(Number(row.card)),
@@ -34,7 +39,9 @@ function shiftTotals(db, shiftId) {
     credit: round2(Number(row.credit)),
     invoices: Number(row.invoices),
     total: round2(Number(row.total)),
-    returns_total: round2(Number(returnsRow.total))
+    returns_total: round2(Number(returnsRow.total)),
+    deposits: round2(Number(cashRow.deposits)),
+    withdrawals: round2(Number(cashRow.withdrawals))
   };
 }
 
@@ -363,7 +370,7 @@ module.exports = function salesRoutes(db) {
     const shift = currentShift(db, req.user.id);
     if (!shift) fail('لا توجد وردية مفتوحة');
     const totals = shiftTotals(db, shift.id);
-    const expected = round2(Number(shift.opening_cash) + totals.cash - totals.returns_total);
+    const expected = round2(Number(shift.opening_cash) + totals.cash - totals.returns_total + totals.deposits - totals.withdrawals);
     const closing = round2(Number((req.body || {}).closing_cash || 0));
     db.prepare(
       "UPDATE shifts SET closed_at = ?, cash_sales = ?, card_sales = ?, wallet_sales = ?, credit_sales = ?, returns_total = ?, expected_cash = ?, closing_cash = ?, difference = ?, notes = ?, status = 'closed' WHERE id = ?"

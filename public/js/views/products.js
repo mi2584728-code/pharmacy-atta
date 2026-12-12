@@ -14,7 +14,9 @@ App.register('products', {
       Ui.pageHeader(
         'الأصناف',
         'المخزون والأسعار والباركود',
-        (App.can('products.write') ? '<button class="ghost-btn" id="categories-btn">التصنيفات</button><button class="primary-btn" id="add-product">' + Icons.svg('plus', 18) + ' صنف جديد</button>' : '') +
+        (App.can('products.write')
+          ? '<button class="ghost-btn" id="bulk-price">تعديل أسعار بالجملة</button><button class="ghost-btn" id="import-products">استيراد CSV</button><button class="ghost-btn" id="categories-btn">التصنيفات</button><button class="primary-btn" id="add-product">' + Icons.svg('plus', 18) + ' صنف جديد</button>'
+          : '') +
           '<button class="ghost-btn" id="export-products">' + Icons.svg('download', 16) + ' تصدير</button>'
       ) +
       '<div class="toolbar">' +
@@ -100,7 +102,7 @@ App.register('products', {
                   '<div class="table-actions"><button class="ghost-btn small-btn" data-view="' +
                   row.id +
                   '">تفاصيل</button>' +
-                  (App.can('products.write') ? '<button class="ghost-btn small-btn" data-edit="' + row.id + '">تعديل</button>' : '') +
+                  (App.can('products.write') ? '<button class="ghost-btn small-btn" data-edit="' + row.id + '">تعديل</button><button class="ghost-btn small-btn" data-copy="' + row.id + '">نسخ</button>' : '') +
                   '<button class="ghost-btn small-btn" data-print-label="' + row.id + '">ملصق</button></div>'
                 );
               }
@@ -420,6 +422,15 @@ App.register('products', {
         });
       }
       if (labelButton) openLabels([Number(labelButton.dataset.printLabel)]);
+      const copyButton = event.target.closest('[data-copy]');
+      if (copyButton) {
+        Api.post('/api/products/' + copyButton.dataset.copy + '/duplicate', {})
+          .then(function () {
+            Ui.toast('تم نسخ الصنف', 'success');
+            load();
+          })
+          .catch(Ui.error);
+      }
     });
 
     container.querySelector('#products-search').addEventListener(
@@ -447,6 +458,97 @@ App.register('products', {
     container.querySelector('#export-products').addEventListener('click', function () {
       window.location.href = '/api/products/export.csv';
     });
+    function openBulkPrice() {
+      let options = '<option value="0">كل التصنيفات</option>';
+      for (const category of state.categories) {
+        options = options + '<option value="' + category.id + '">' + Ui.esc(category.name) + '</option>';
+      }
+      Ui.modal({
+        title: 'تعديل الأسعار بالجملة',
+        content:
+          '<div class="form-grid">' +
+          '<label class="field"><span>التصنيف</span><select id="bulk-category">' + options + '</select></label>' +
+          '<label class="field"><span>النسبة %</span><input type="number" step="0.5" id="bulk-percent" value="5"></label>' +
+          '<label class="field"><span>الحقل</span><select id="bulk-target"><option value="price">سعر البيع</option><option value="cost">سعر التكلفة</option></select></label>' +
+          '</div>' +
+          '<div id="bulk-preview" class="hint-box" style="margin-top:10px">اضغط معاينة لعرض أول التغييرات قبل التطبيق.</div>',
+        footer: '<button class="ghost-btn" data-modal-close>إلغاء</button><button class="ghost-btn" id="bulk-preview-btn">معاينة</button><button class="primary-btn" id="bulk-apply">تطبيق</button>',
+        onMount: function (element, close) {
+          const payload = function () {
+            return {
+              category_id: Number(element.querySelector('#bulk-category').value || 0),
+              percent: Number(element.querySelector('#bulk-percent').value || 0),
+              target: element.querySelector('#bulk-target').value
+            };
+          };
+          element.querySelector('#bulk-preview-btn').addEventListener('click', async function () {
+            try {
+              const data = await Api.post('/api/products/bulk-price/preview', payload());
+              let rows = '';
+              for (const change of data.sample) {
+                rows = rows + '<div class="mini-row"><span class="grow">' + Ui.esc(change.name) + '</span><span class="muted small">' + Ui.money(change.old_value) + ' ← ' + Ui.money(change.new_value) + '</span></div>';
+              }
+              element.querySelector('#bulk-preview').innerHTML = 'سيتغير <strong>' + Ui.number(data.count) + '</strong> صنف.' + (rows ? '<div class="mini-list" style="margin-top:6px">' + rows + '</div>' : '');
+            } catch (error) {
+              Ui.error(error);
+            }
+          });
+          element.querySelector('#bulk-apply').addEventListener('click', async function () {
+            const confirmed = await Ui.confirm('تطبيق تعديل الأسعار على كل الأصناف المطابقة؟', { okText: 'تطبيق' });
+            if (!confirmed) return;
+            try {
+              const data = await Api.post('/api/products/bulk-price', payload());
+              Ui.toast('تم تعديل ' + Ui.number(data.updated) + ' صنف', 'success');
+              close();
+              load();
+            } catch (error) {
+              Ui.error(error);
+            }
+          });
+        }
+      });
+    }
+
+    function openImport() {
+      Ui.modal({
+        title: 'استيراد أصناف من CSV',
+        content:
+          '<p class="small muted">كل سطر: الاسم, الباركود, سعر البيع, التكلفة, الحد الأدنى, الوحدة, الكمية, تاريخ الانتهاء</p>' +
+          '<textarea id="import-csv" rows="7" placeholder="بنادول,200000000001,45,30,5,شريط,20,2028-01-01"></textarea>' +
+          '<div id="import-result" style="margin-top:10px"></div>',
+        footer: '<button class="ghost-btn" data-modal-close>إغلاق</button><button class="ghost-btn" id="import-preview">معاينة</button><button class="primary-btn" id="import-save">استيراد</button>',
+        onMount: function (element, close) {
+          const read = function (dryRun) {
+            return Api.post('/api/products/import', { csv: element.querySelector('#import-csv').value, dry_run: dryRun });
+          };
+          element.querySelector('#import-preview').addEventListener('click', async function () {
+            try {
+              const data = await read(true);
+              element.querySelector('#import-result').innerHTML =
+                '<div class="hint-box">سيُنشأ <strong>' + Ui.number(data.will_create) + '</strong> صنف، وسيُتجاهل <strong>' + Ui.number(data.skipped.length) + '</strong> سطر.</div>';
+            } catch (error) {
+              Ui.error(error);
+            }
+          });
+          element.querySelector('#import-save').addEventListener('click', async function () {
+            try {
+              const data = await read(false);
+              Ui.toast('تم استيراد ' + Ui.number(data.created) + ' صنف', 'success');
+              close();
+              load();
+              App.refreshAlerts();
+            } catch (error) {
+              Ui.error(error);
+            }
+          });
+        }
+      });
+    }
+
+    const bulkButton = container.querySelector('#bulk-price');
+    if (bulkButton) bulkButton.addEventListener('click', openBulkPrice);
+    const importButton = container.querySelector('#import-products');
+    if (importButton) importButton.addEventListener('click', openImport);
     const addButton = container.querySelector('#add-product');
     if (addButton) addButton.addEventListener('click', function () {
       productForm(null);

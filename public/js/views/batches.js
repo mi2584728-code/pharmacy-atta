@@ -7,7 +7,7 @@ App.register('batches', {
       Ui.pageHeader(
         'التشغيلات والصلاحية',
         'كل تشغيلة بتاريخ انتهائها، والصرف بالأقرب انتهاءً أولًا',
-        App.can('inventory.write') ? '<button class="primary-btn" id="add-batch">' + Icons.svg('plus', 18) + ' تشغيلة جديدة</button>' : ''
+        App.can('inventory.write') ? '<button class="danger-btn" id="destroy-expired">إعدام كل المنتهي</button><button class="primary-btn" id="add-batch">' + Icons.svg('plus', 18) + ' تشغيلة جديدة</button>' : ''
       ) +
       '<div class="toolbar">' +
       '<div class="search-field"><span class="search-icon">' + Icons.svg('search', 18) + '</span><input type="search" id="batch-search" placeholder="اسم الصنف أو رقم التشغيلة"></div>' +
@@ -216,6 +216,20 @@ App.register('batches', {
       state.days = Number(event.target.value || 90);
       load();
     });
+    const destroyButton = container.querySelector('#destroy-expired');
+    if (destroyButton) destroyButton.addEventListener('click', async function () {
+      const confirmed = await Ui.confirm('سيتم تصفير كل التشغيلات المنتهية وتسجيل حركة إعدام لكل واحدة. متابعة؟', { okText: 'إعدام' });
+      if (!confirmed) return;
+      try {
+        const data = await Api.post('/api/batches/destroy-expired', {});
+        Ui.toast('تم إعدام ' + Ui.number(data.batches) + ' تشغيلة (' + Ui.number(data.quantity) + ' وحدة)', 'success');
+        load();
+        App.refreshAlerts();
+      } catch (error) {
+        Ui.error(error);
+      }
+    });
+
     const addButton = container.querySelector('#add-batch');
     if (addButton) addButton.addEventListener('click', addBatchForm);
 

@@ -318,3 +318,47 @@ CREATE INDEX IF NOT EXISTS idx_sales_created ON sales(created_at);
 CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id);
 CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
+
+CREATE TABLE IF NOT EXISTS supplier_returns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  return_no TEXT NOT NULL UNIQUE,
+  supplier_id INTEGER NOT NULL,
+  purchase_id INTEGER,
+  total REAL NOT NULL DEFAULT 0,
+  reason TEXT,
+  user_id INTEGER,
+  user_name TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (supplier_id) REFERENCES suppliers(id)
+);
+
+CREATE TABLE IF NOT EXISTS supplier_return_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  return_id INTEGER NOT NULL,
+  product_id INTEGER NOT NULL,
+  batch_id INTEGER,
+  quantity INTEGER NOT NULL,
+  cost REAL NOT NULL,
+  line_total REAL NOT NULL,
+  FOREIGN KEY (return_id) REFERENCES supplier_returns(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cash_movements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shift_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  amount REAL NOT NULL,
+  reason TEXT,
+  user_id INTEGER,
+  user_name TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS alert_dismissals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alert_key TEXT NOT NULL,
+  until_date TEXT NOT NULL,
+  user_id INTEGER,
+  user_name TEXT,
+  created_at TEXT NOT NULL
+);

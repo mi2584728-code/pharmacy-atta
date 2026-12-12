@@ -462,8 +462,12 @@ App.register('pos', {
             '<label class="field" style="margin-top:12px"><span>النقد عند الإغلاق</span><input type="number" id="closing-cash" step="0.5" value="' +
             Number(state.shift.opening_cash + (state.shift.totals ? state.shift.totals.cash : 0)).toFixed(2) +
             '"></label>',
-          footer: '<button type="button" class="ghost-btn" data-modal-close>إغلاق</button><button type="button" class="danger-btn" id="close-shift">إغلاق الوردية</button>',
+          footer: '<button type="button" class="ghost-btn" id="cash-move">حركة خزنة</button><button type="button" class="ghost-btn" data-modal-close>إغلاق</button><button type="button" class="danger-btn" id="close-shift">إغلاق الوردية</button>',
           onMount: function (element, close) {
+            element.querySelector('#cash-move').addEventListener('click', function () {
+              close();
+              cashMovementModal();
+            });
             element.querySelector('#close-shift').addEventListener('click', async function () {
               try {
                 const result = await Api.post('/api/shifts/close', { closing_cash: Number(element.querySelector('#closing-cash').value || 0) });
@@ -492,6 +496,34 @@ App.register('pos', {
               close();
               renderCart();
               Ui.toast('تم فتح الوردية', 'success');
+            } catch (error) {
+              Ui.error(error);
+            }
+          });
+        }
+      });
+    }
+
+    function cashMovementModal() {
+      Ui.modal({
+        title: 'حركة خزنة',
+        content:
+          '<div class="form-grid">' +
+          '<label class="field"><span>النوع</span><select id="cash-type"><option value="deposit">إيداع نقدي</option><option value="withdraw">سحب نقدي</option></select></label>' +
+          '<label class="field"><span>المبلغ</span><input type="number" step="0.5" id="cash-amount" value="0"></label>' +
+          '<label class="field full"><span>السبب</span><input id="cash-reason" placeholder="فكة / مصروف / توريد للخزنة"></label>' +
+          '</div>',
+        footer: '<button class="ghost-btn" data-modal-close>إلغاء</button><button class="primary-btn" id="save-cash">حفظ</button>',
+        onMount: function (element, close) {
+          element.querySelector('#save-cash').addEventListener('click', async function () {
+            try {
+              await Api.post('/api/cash-movements', {
+                type: element.querySelector('#cash-type').value,
+                amount: Number(element.querySelector('#cash-amount').value || 0),
+                reason: element.querySelector('#cash-reason').value.trim() || 'حركة خزنة'
+              });
+              Ui.toast('تم تسجيل حركة الخزنة', 'success');
+              close();
             } catch (error) {
               Ui.error(error);
             }
