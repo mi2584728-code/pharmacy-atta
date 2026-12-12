@@ -2,7 +2,7 @@
 App.register('closing', {
   render: async function (container) {
     container.innerHTML =
-      Ui.pageHeader('التقفيل اليومي', 'تجميع مبيعات اليوم ومطابقة النقد قبل إغلاق اليوم', '<button class="primary-btn" id="close-day">' + Icons.svg('check', 18) + ' تقفيل اليوم</button>') +
+      Ui.pageHeader('التقفيل اليومي', 'تجميع مبيعات اليوم ومطابقة النقد قبل إغلاق اليوم', '<button class="ghost-btn" id="print-closing">' + Icons.svg('print', 16) + ' طباعة الملخص</button><button class="primary-btn" id="close-day">' + Icons.svg('check', 18) + ' تقفيل اليوم</button>') +
       '<div class="grid-2"><div class="card"><div class="card-head"><h3>ملخص اليوم</h3><span class="spacer"></span><input type="date" id="closing-date" value="' + Ui.today() + '"></div><div id="closing-preview" class="kv"></div></div>' +
       '<div class="card"><div class="card-head"><h3>تقفيلات سابقة</h3></div><div id="closings-list" class="mini-list"><span class="muted small">جارٍ التحميل...</span></div></div></div>';
 
@@ -55,6 +55,29 @@ App.register('closing', {
         listBox.innerHTML = '<span class="muted small">تعذر التحميل</span>';
       }
     }
+
+    container.querySelector('#print-closing').addEventListener('click', function () {
+      if (!current) return;
+      const pharmacy = App.state.settings.pharmacy_name || 'صيدلية عطا';
+      let html = '<h2>' + Ui.esc(pharmacy) + ' — ملخص تقفيل يوم ' + Ui.date(current.date) + '</h2>';
+      html = html + '<table style="width:100%;border-collapse:collapse;margin-top:10px">';
+      const rows = [
+        ['عدد الفواتير', Ui.number(current.invoices)],
+        ['إجمالي المبيعات', Ui.money(current.total_sales)],
+        ['نقدي', Ui.money(current.cash_total)],
+        ['بطاقة', Ui.money(current.card_total)],
+        ['محفظة', Ui.money(current.wallet_total)],
+        ['آجل', Ui.money(current.credit_total)],
+        ['مرتجعات', Ui.money(current.total_returns)],
+        ['مصروفات', Ui.money(current.expenses_total)],
+        ['النقد المتوقع', Ui.money(current.expected_cash)]
+      ];
+      for (const row of rows) {
+        html = html + '<tr><td>' + row[0] + '</td><td style="text-align:left">' + row[1] + '</td></tr>';
+      }
+      html = html + '</table>';
+      Ui.printHtml(html);
+    });
 
     container.querySelector('#close-day').addEventListener('click', function () {
       if (!current) return;
