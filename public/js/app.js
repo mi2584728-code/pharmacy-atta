@@ -19,6 +19,7 @@ const NAV = [
   { id: 'settings', title: 'الإعدادات', icon: 'settings', perm: 'settings.read' },
   { id: 'audit', title: 'سجل التدقيق', icon: 'audit', perm: 'audit.read' },
   { id: 'docs', title: 'توثيق API', icon: 'audit', perm: null },
+  { id: 'tools', title: 'أدوات الصيدلي', icon: 'help', perm: null },
   { id: 'help', title: 'مساعدة', icon: 'help', perm: null }
 ];
 
